@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>12months · Your whole year, on one page</title>
+    <meta name="description" content="A private year planner: plans on a wall calendar, habits with weekly targets, quarter goals and a year-end review. No account, no server. Your data stays on your device." />
+    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="application-name" content="12months" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="12months" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="format-detection" content="telephone=no" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="12months" />
+    <meta property="og:title" content="12months · Your whole year, on one page" />
+    <meta property="og:description" content="Plans, habits, goals and a year-end review in one private planner. No account, no server." />
+    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="12months · Your whole year, on one page" />
+    <meta name="twitter:description" content="Plans, habits, goals and a year-end review in one private planner. No account, no server." />
+    <meta name="twitter:image" content="/og-image.png" />
+
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="./icon-192.png" type="image/png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <!-- Paint the right background before any script or stylesheet loads: no white flash on reload. -->
+    <style>
+      html { background: #0a0a0a; color-scheme: dark; }
+      html[data-theme='light'] { background: #fafaf9; color-scheme: light; }
+      @media (prefers-color-scheme: light) { html:not([data-theme='dark']) { background: #fafaf9; color-scheme: light; } }
+    </style>
+    <!-- Applies the saved theme before first paint (external file so the CSP needs no inline scripts). -->
+    <script src="./theme-boot.js"></script>
+  </head>
+  <body>
+    <noscript>12months needs JavaScript to run. Everything stays on your device.</noscript>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

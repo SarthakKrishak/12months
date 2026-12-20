@@ -1,0 +1,95 @@
+/* Quarters board: the year as four quarters of week cards. */
+.qb-wrap { container-type: inline-size; display: flex; flex-direction: column; gap: 14px; user-select: none; -webkit-user-select: none; }
+.qb-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px 36px; }
+@container (min-width: 1100px) { .qb-grid { grid-template-columns: 1fr 1fr; } }
+.qb-col { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+
+/* Quarter section: a light label, three month rows, then the quarter's goals */
+.qb-quarter { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.qb-qhead { display: flex; align-items: center; gap: 8px; padding-left: 48px; flex-wrap: wrap; min-height: 22px; }
+.qb-qtitle { font-family: var(--display); font-size: 13px; font-weight: 700; letter-spacing: 0; line-height: 1; color: var(--text); }
+.qb-qmonths { font-size: 12px; font-weight: 500; color: var(--text-2); }
+.qb-qhead .badge { height: 20px; font-size: 11px; }
+.qb-qstats { margin-left: auto; display: flex; gap: 12px; font-size: 12px; font-weight: 500; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.qb-good { color: var(--good); font-weight: 600; }
+
+/* Month row: bold month name with a vertical rule, then five week cards */
+.qb-month { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 8px; align-items: stretch; }
+.qb-mname { display: flex; align-items: center; border-right: 2px solid color-mix(in srgb, var(--text) 60%, transparent); padding-right: 8px; font-family: var(--display); font-size: 14px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text); }
+.qb-weeks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; min-width: 0; }
+
+/* Week card */
+.qb-card {
+  position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0;
+  padding: 8px; border-radius: 10px; background: var(--tile); border: 1px solid var(--border);
+  transition: border-color 0.15s, background 0.15s;
+}
+.qb-card:hover { border-color: var(--border-hover); }
+.qb-card.perfect { background: color-mix(in srgb, var(--good) 9%, var(--tile)); border-color: color-mix(in srgb, var(--good) 35%, transparent); }
+.qb-card.current { border: 1.5px solid var(--text); padding: 7.5px; }
+.qb-top { display: flex; align-items: center; gap: 6px; min-height: 18px; }
+.qb-wk { display: inline-flex; align-items: center; gap: 6px; font-family: var(--display); font-size: 12px; font-weight: 600; color: var(--text-2); text-align: left; flex: 1; min-width: 0; border-radius: 4px; }
+.qb-wk:hover { color: var(--text); }
+.qb-card.current .qb-wk { color: var(--text); }
+.qb-now { display: inline-flex; align-items: center; height: 16px; padding: 0 5px; border-radius: 4px; background: var(--text); color: var(--bg); font-family: var(--font); font-size: 9px; font-weight: 800; letter-spacing: 0.06em; }
+.qb-perfect { color: var(--good); margin-left: auto; }
+.qb-more { flex: none; height: 18px; min-width: 24px; padding: 0 6px; border-radius: 99px; border: 1px solid var(--border-hover); font-size: 10.5px; font-weight: 700; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.qb-more:hover { color: var(--text); }
+
+/* Day pills with event bars drawn on top */
+.qb-days { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); column-gap: 3px; height: 34px; }
+.qb-day { grid-row: 1; height: 34px; border-radius: 3px; background: var(--pill); cursor: crosshair; touch-action: pan-y; transition: background 0.1s; }
+.qb-day.we { background: var(--pill-weekend); }
+.qb-day.other { opacity: 0.35; }
+.qb-day.today { box-shadow: inset 0 0 0 1.5px var(--text); }
+.qb-day:hover { background: var(--border-hover); }
+.qb-day.sel { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.qb-day.lit { background: var(--c); }
+.qb-bars {
+  position: absolute; inset: 5px 0 auto; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: 6px; column-gap: 3px; row-gap: 3px; pointer-events: none;
+}
+.qb-bar { pointer-events: auto; height: 6px; margin: 0 1px; border-radius: 3px; background: color-mix(in srgb, var(--c) 45%, transparent); transition: transform 0.12s, filter 0.12s; }
+.qb-bar.done { background: var(--c); }
+.qb-bar.missed { background: transparent; box-shadow: inset 0 0 0 1.5px var(--c); }
+.qb-bar.cl { margin-left: -2px; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.qb-bar.cr { margin-right: -2px; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.qb-bar:hover { transform: scaleY(1.4); filter: brightness(1.12); }
+.qb-wrap.spot .qb-bar { opacity: 0.12; pointer-events: none; }
+
+/* Label line */
+.qb-label { display: flex; align-items: baseline; min-width: 0; width: 100%; font-size: 12px; font-weight: 500; color: var(--text-2); text-align: left; line-height: 16px; }
+.qb-label.focus { color: var(--text); font-weight: 700; }
+.qb-label-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.qb-label-extra { flex: none; color: var(--text-3); margin-left: 3px; }
+.qb-label:hover .qb-label-text { color: var(--text); }
+
+/* Quarter goals card */
+.qb-goals { margin: 2px 0 0 48px; padding: 10px 14px; border-radius: 14px; background: rgb(0 0 0 / 0.18); border: 1px solid var(--border-strong); display: flex; flex-direction: column; gap: 4px; }
+:root[data-theme='light'] .qb-goals { background: var(--tile); }
+.qb-quarter.now .qb-goals { border: 2px solid color-mix(in srgb, var(--text) 70%, transparent); padding: 9px 13px; }
+.qb-goals-title { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 2px; }
+.qb-goal { display: flex; align-items: center; gap: 9px; padding: 2px 0; font-size: 13.5px; text-align: left; line-height: 1.4; width: 100%; }
+.qb-tick { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--border-hover); flex: none; display: grid; place-items: center; color: #fff; transition: all 0.12s; }
+.qb-goal:hover .qb-tick { border-color: var(--good); }
+.qb-goal.done .qb-tick { background: var(--good); border-color: var(--good); }
+.qb-goal.done span { color: var(--text-3); text-decoration: line-through; }
+.qb-add { display: flex; align-items: center; gap: 8px; color: var(--text-3); }
+.qb-add input { height: 30px; border-color: transparent; background: transparent; box-shadow: none; padding: 0 2px; font-size: 13px; }
+.qb-add input:focus { border-color: transparent; box-shadow: none; background: transparent; }
+
+/* Legend */
+.qb-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 12.5px; color: var(--text-2); padding-left: 48px; }
+.qb-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.qb-key { display: inline-block; width: 20px; height: 6px; border-radius: 3px; --c: var(--text-2); }
+.qb-key.planned { background: color-mix(in srgb, var(--c) 45%, transparent); }
+.qb-key.done { background: var(--c); }
+.qb-key.missed { box-shadow: inset 0 0 0 1.5px var(--c); }
+.qb-key.perfect { width: 16px; height: 12px; border-radius: 4px; background: color-mix(in srgb, var(--good) 12%, transparent); border: 1px solid color-mix(in srgb, var(--good) 40%, transparent); }
+
+@media (max-width: 720px) {
+  .qb-weeks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .qb-month { grid-template-columns: 34px minmax(0, 1fr); }
+  .qb-qhead, .qb-legend { padding-left: 0; }
+  .qb-goals { margin-left: 0; }
+}
