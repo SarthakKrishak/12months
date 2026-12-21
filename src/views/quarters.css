@@ -69,6 +69,12 @@
 :root[data-theme='light'] .qb-goals { background: var(--tile); }
 .qb-quarter.now .qb-goals { border: 2px solid color-mix(in srgb, var(--text) 70%, transparent); padding: 9px 13px; }
 .qb-goals-title { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 2px; }
+.qb-goal-row { display: flex; align-items: center; gap: 4px; border-radius: 8px; }
+.qb-goal-row .qb-goal { flex: 1; min-width: 0; }
+.qb-goal-del { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; color: var(--text-3); opacity: 0; transition: opacity 0.12s, color 0.12s, background 0.12s; }
+.qb-goal-row:hover .qb-goal-del, .qb-goal-del:focus-visible { opacity: 1; }
+.qb-goal-del:hover { color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }
+@media (hover: none) { .qb-goal-del { opacity: 0.7; } }
 .qb-goal { display: flex; align-items: center; gap: 9px; padding: 2px 0; font-size: 13.5px; text-align: left; line-height: 1.4; width: 100%; }
 .qb-tick { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--border-hover); flex: none; display: grid; place-items: center; color: #fff; transition: all 0.12s; }
 .qb-goal:hover .qb-tick { border-color: var(--good); }

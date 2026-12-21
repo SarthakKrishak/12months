@@ -26,6 +26,11 @@ export interface Plan {
   repeat: Repeat;
   /** Yearly plans only: whether each year's occurrence happened, keyed by year. */
   outcomes?: Record<string, 'done' | 'missed'>;
+  /**
+   * Multi-day plans only: the days ticked off one at a time. A plan counts as done once every
+   * day of it is ticked. Keyed by date, so each year of a yearly plan is tracked on its own.
+   */
+  ticks?: Record<ISODate, 1>;
   createdAt: string;
 }
 

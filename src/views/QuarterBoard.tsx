@@ -1,9 +1,9 @@
-import { Check, Plus } from 'lucide-react';
+import { Check, Plus, X } from 'lucide-react';
 import { memo, useMemo, useState } from 'react';
 import { uid } from '../lib/data';
 import { fmtDay, fmtRange, MONTHS, MONTHS_SHORT, monthOf, quarterOfMonth, weeksOfYear, yearOf, type Week } from '../lib/dates';
 import { isDone, perfectStats } from '../lib/habits';
-import { layoutSpan, overlaps, sortPlans } from '../lib/plans';
+import { isMultiDay, layoutSpan, overlaps, planLength, sortPlans, tickedDays } from '../lib/plans';
 import type { Category, Habit, ISODate, Plan, Quarter, WeekEntry } from '../lib/types';
 import { useStore } from '../state/store';
 import './quarters.css';
@@ -30,7 +30,23 @@ const QUARTERS: { q: Exclude<Quarter, 0>; months: number[] }[] = [
   { q: 4, months: [9, 10, 11] },
 ];
 
-const statusOf = (p: Plan) => (p.outcome === 'done' ? 'done' : p.outcome === 'missed' ? 'didn’t happen' : 'planned');
+const statusOf = (p: Plan) => {
+  if (p.outcome === 'done') return 'done';
+  if (p.outcome === 'missed') return 'didn’t happen';
+  const n = isMultiDay(p) ? tickedDays(p) : 0;
+  return n ? `${n} of ${planLength(p)} days done` : 'planned';
+};
+
+/** A planned multi-day bar fills in solid on the days already ticked off. */
+function tickFill(p: Plan, days: ISODate[]): React.CSSProperties | undefined {
+  if (p.outcome || !p.ticks || !days.some((d) => p.ticks![d])) return undefined;
+  const w = 100 / days.length;
+  const stops = days.map((d, i) => {
+    const c = p.ticks![d] ? 'var(--c)' : 'color-mix(in srgb, var(--c) 45%, transparent)';
+    return `${c} ${i * w}% ${(i + 1) * w}%`;
+  });
+  return { background: `linear-gradient(90deg, ${stops.join(', ')})` };
+}
 
 export function QuarterBoard(props: QuarterBoardProps) {
   const { data } = useStore();
@@ -194,7 +210,7 @@ const WeekCard = memo(function WeekCard({
               <button
                 key={`${b.plan.id}:${b.plan.start}`}
                 className={`qb-bar ${status} c-${cat?.color ?? 'slate'} ${b.contL ? 'cl' : ''} ${b.contR ? 'cr' : ''}`}
-                style={{ gridColumn: `${b.from + 1} / ${b.to + 2}`, gridRow: b.lane + 1 }}
+                style={{ gridColumn: `${b.from + 1} / ${b.to + 2}`, gridRow: b.lane + 1, ...tickFill(b.plan, week.days.slice(b.from, b.to + 1)) }}
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={() => onOpenPlan({ id: b.plan.id, on: b.plan.start })}
                 title={`${b.plan.title}\n${fmtRange(b.plan.start, b.plan.end)}${cat ? ` · ${cat.name}` : ''} · ${statusOf(b.plan)}`}
@@ -214,7 +230,7 @@ const WeekCard = memo(function WeekCard({
 });
 
 function QuarterGoals({ q, year }: { q: Exclude<Quarter, 0>; year: number }) {
-  const { data, update } = useStore();
+  const { data, update, toast, undo } = useStore();
   const [text, setText] = useState('');
   const goals = data.goals.filter((g) => g.year === year && g.quarter === q).sort((a, b) => a.order - b.order);
 
@@ -222,8 +238,8 @@ function QuarterGoals({ q, year }: { q: Exclude<Quarter, 0>; year: number }) {
     <div className="qb-goals">
       <div className="qb-goals-title">Q{q} goals</div>
       {goals.map((g) => (
+        <div className="qb-goal-row" key={g.id}>
         <button
-          key={g.id}
           className={`qb-goal ${g.done ? 'done' : ''}`}
           aria-pressed={g.done}
           aria-label={`${g.done ? 'Mark not done' : 'Mark done'}: ${g.text}`}
@@ -240,6 +256,20 @@ function QuarterGoals({ q, year }: { q: Exclude<Quarter, 0>; year: number }) {
           <i className="qb-tick">{g.done && <Check size={10} strokeWidth={3.5} />}</i>
           <span>{g.text}</span>
         </button>
+        <button
+          className="qb-goal-del"
+          aria-label={`Remove goal: ${g.text}`}
+          title="Remove goal"
+          onClick={() => {
+            update((d) => {
+              d.goals = d.goals.filter((x) => x.id !== g.id);
+            });
+            toast('Goal removed', { label: 'Undo', run: undo });
+          }}
+        >
+          <X size={14} />
+        </button>
+        </div>
       ))}
       <form
         className="qb-add"

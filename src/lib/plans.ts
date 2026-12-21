@@ -45,6 +45,24 @@ export function layoutSpan(plans: Plan[], first: ISODate, length: number, maxLan
   return { bars, overflow, inSpan, lanes: laneEnds.length };
 }
 
+export const isMultiDay = (p: Plan) => p.start !== p.end;
+
+/** Days in a plan (or occurrence), start and end included. */
+export const planLength = (p: Plan) => daysBetween(p.start, p.end) + 1;
+
+/** Whether one day of a plan is ticked. A plan marked done as a whole counts every day as ticked. */
+export const isDayTicked = (p: Plan, day: ISODate) => p.outcome === 'done' || !!p.ticks?.[day];
+
+/** How many days of a plan (or one occurrence of it) are ticked. */
+export function tickedDays(p: Plan) {
+  const len = planLength(p);
+  if (p.outcome === 'done') return len;
+  if (!p.ticks) return 0;
+  let n = 0;
+  for (let i = 0; i < len; i++) if (p.ticks[addDays(p.start, i)]) n++;
+  return n;
+}
+
 /** Plans that have ended but were never marked done or missed. */
 export const needsOutcome = (p: Plan, today: ISODate) => p.repeat !== 'yearly' && p.end < today && !p.outcome;
 

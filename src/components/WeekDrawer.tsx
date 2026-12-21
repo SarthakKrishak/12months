@@ -3,7 +3,7 @@ import { useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { addDays, dayOf, fmtRange, isoWeekOf, WEEKDAYS } from '../lib/dates';
 import { activeInWeek, countInWeek, isDone, isPerfectWeek } from '../lib/habits';
-import { occurrences, sortPlans } from '../lib/plans';
+import { isMultiDay, occurrences, planLength, sortPlans, tickedDays } from '../lib/plans';
 import { habitMessage, tidyWeek, toggleHabitDay, weekEntry } from '../state/actions';
 import { useStore } from '../state/store';
 import { useUI } from '../state/ui';
@@ -143,10 +143,10 @@ export function WeekDrawer({ mon, onClose, onMove }: { mon: string; onClose: () 
                       ) : (
                         items.map((p) => (
                           <div key={`${p.id}:${p.start}`} className="plan-row">
-                            <DoneToggle plan={p} category={cat(p.categoryId)} />
+                            <DoneToggle plan={p} category={cat(p.categoryId)} day={d} />
                             <button className={`plan-pill c-${cat(p.categoryId)?.color ?? 'slate'} ${p.outcome ?? ''}`} onClick={() => openPlan({ id: p.id, on: p.start })}>
                               <span className="truncate">{p.title}</span>
-                              <small>{p.start !== p.end ? fmtRange(p.start, p.end) : cat(p.categoryId)?.name ?? ''}</small>
+                              <small>{isMultiDay(p) ? `${fmtRange(p.start, p.end)} · ${tickedDays(p)}/${planLength(p)} days` : cat(p.categoryId)?.name ?? ''}</small>
                             </button>
                           </div>
                         ))

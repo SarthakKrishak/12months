@@ -253,3 +253,59 @@ describe('tracking outcomes', () => {
     expect(produce(d0, (d) => setPlanOutcome(d, 'p', undefined, 'missed')).plans[0].outcome).toBe('missed');
   });
 });
+
+describe('ticking off a multi-day plan day by day', () => {
+  const trip = (extra: Partial<Plan> = {}): Plan => ({
+    id: 't', title: 'Trip', start: '2026-03-02', end: '2026-03-04', categoryId: null, notes: '', outcome: null, repeat: 'none', createdAt: '', ...extra,
+  });
+  const withPlan = (p: Plan) => ({ ...emptyData(), plans: [p] });
+
+  it('ticks one day without marking the whole plan done', async () => {
+    const { produce } = await import('immer');
+    const { togglePlanDay } = await import('../state/actions');
+    const { tickedDays } = await import('./plans');
+    const d = produce(withPlan(trip()), (x) => void togglePlanDay(x, 't', '2026-03-02', '2026-03-03'));
+    expect(d.plans[0].outcome).toBeNull();
+    expect(d.plans[0].ticks).toEqual({ '2026-03-03': 1 });
+    expect(tickedDays(d.plans[0])).toBe(1);
+  });
+
+  it('marks the plan done once every day is ticked, and back to planned when one is unticked', async () => {
+    const { produce } = await import('immer');
+    const { togglePlanDay } = await import('../state/actions');
+    let d = withPlan(trip());
+    for (const day of ['2026-03-02', '2026-03-03', '2026-03-04']) d = produce(d, (x) => void togglePlanDay(x, 't', '2026-03-02', day));
+    expect(d.plans[0].outcome).toBe('done');
+    d = produce(d, (x) => void togglePlanDay(x, 't', '2026-03-02', '2026-03-03'));
+    expect(d.plans[0].outcome).toBeNull();
+    expect(Object.keys(d.plans[0].ticks!).sort()).toEqual(['2026-03-02', '2026-03-04']);
+  });
+
+  it('unticking a day of a plan marked done as a whole keeps the other days', async () => {
+    const { produce } = await import('immer');
+    const { togglePlanDay } = await import('../state/actions');
+    const d = produce(withPlan(trip({ outcome: 'done' })), (x) => void togglePlanDay(x, 't', '2026-03-02', '2026-03-02'));
+    expect(d.plans[0].outcome).toBeNull();
+    expect(Object.keys(d.plans[0].ticks!).sort()).toEqual(['2026-03-03', '2026-03-04']);
+  });
+
+  it('tracks each year of a yearly multi-day plan on its own', async () => {
+    const { produce } = await import('immer');
+    const { togglePlanDay } = await import('../state/actions');
+    const { occurrences, tickedDays } = await import('./plans');
+    const fest = trip({ repeat: 'yearly' });
+    const d = produce(withPlan(fest), (x) => {
+      for (const day of ['2027-03-02', '2027-03-03', '2027-03-04']) togglePlanDay(x, 't', '2027-03-02', day);
+    });
+    expect(d.plans[0].outcomes).toEqual({ '2027': 'done' });
+    expect(d.plans[0].outcome).toBeNull();
+    const [y26] = occurrences(d.plans, '2026-03-01', '2026-03-10');
+    expect(tickedDays(y26)).toBe(0);
+  });
+
+  it('normalize keeps valid ticks inside the plan only', () => {
+    const d = normalize({ plans: [{ ...trip(), ticks: { '2026-03-03': 1, '2026-05-01': 1, nope: 1 } }, { ...trip({ id: 'one', end: '2026-03-02' }), ticks: { '2026-03-02': 1 } }] });
+    expect(d.plans[0].ticks).toEqual({ '2026-03-03': 1 });
+    expect(d.plans[1].ticks).toBeUndefined();
+  });
+});

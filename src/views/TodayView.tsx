@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { addDays, daysBetween, fmtDay, fmtRange, isoWeekOf, MONTHS, monthOf, mondayOf, quarterOfMonth, WEEKDAYS, yearOf, yearProgress } from '../lib/dates';
 import { goalProgress } from '../lib/goals';
 import { activeOnDay, countInWeek, isDone, streakOf } from '../lib/habits';
-import { needsOutcome, occurrences, sortPlans, upcoming } from '../lib/plans';
+import { isMultiDay, needsOutcome, occurrences, planLength, sortPlans, tickedDays, upcoming } from '../lib/plans';
 import type { Plan } from '../lib/types';
 import { habitMessage, tidyWeek, toggleHabitDay, weekEntry } from '../state/actions';
 import { useStore } from '../state/store';
@@ -243,7 +243,7 @@ export function TodayView() {
                   const cd = countdown(p, today);
                   return (
                     <li key={`${p.id}:${p.start}`} className="t-soon-item">
-                      {p.start <= today && <DoneToggle plan={p} category={p.categoryId ? data.categories.find((c) => c.id === p.categoryId) : undefined} size={20} />}
+                      {p.start <= today && <DoneToggle plan={p} category={p.categoryId ? catById.get(p.categoryId) : undefined} size={20} day={today <= p.end ? today : p.end} />}
                       <button className={`t-soon-row c-${colorOf(p)} ${p.outcome ?? ''}`} onClick={() => openPlan({ id: p.id, on: p.start })}>
                         {p.start > today && <i className="dot" />}
                         <span className="t-soon-main">
@@ -251,7 +251,10 @@ export function TodayView() {
                             {p.title}
                             {p.repeat === 'yearly' && <Repeat size={12} className="t-repeat" aria-label="Repeats every year" />}
                           </span>
-                          <small className="faint">{fmtRange(p.start, p.end)}</small>
+                          <small className="faint">
+                            {fmtRange(p.start, p.end)}
+                            {isMultiDay(p) && p.start <= today && p.outcome !== 'done' && ` · ${tickedDays(p)}/${planLength(p)} days done`}
+                          </small>
                         </span>
                         {p.outcome === 'done' ? <span className="badge good">Done</span> : <span className={`badge ${cd.tone}`}>{cd.text}</span>}
                       </button>

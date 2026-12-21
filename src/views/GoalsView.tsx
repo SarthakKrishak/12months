@@ -137,6 +137,12 @@ function GoalItem({ goal: g, showProgress }: { goal: Goal; showProgress?: boolea
       const x = d.goals.find((k) => k.id === g.id);
       if (x) fn(x);
     }, key);
+  const remove = () => {
+    update((d) => {
+      d.goals = d.goals.filter((x) => x.id !== g.id);
+    });
+    toast('Goal deleted', { label: 'Undo', run: undo });
+  };
 
   return (
     <li className={`goal ${g.done ? 'done' : ''}`}>
@@ -153,6 +159,9 @@ function GoalItem({ goal: g, showProgress }: { goal: Goal; showProgress?: boolea
           }
         />
         <input className="ghost-input goal-text" value={g.text} maxLength={500} onChange={(e) => edit((x) => void (x.text = e.target.value), `goal-${g.id}`)} aria-label="Goal" />
+        <button className="icon-btn sm goal-del" onClick={remove} title="Delete goal" aria-label={`Delete goal: ${g.text}`}>
+          <Trash2 size={14} />
+        </button>
         <button className="icon-btn sm" onClick={() => setOpen((o) => !o)} aria-expanded={open} title="Details" aria-label="Details">
           {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
         </button>
@@ -207,15 +216,7 @@ function GoalItem({ goal: g, showProgress }: { goal: Goal; showProgress?: boolea
               </select>
             </label>
             <span className="spacer" />
-            <button
-              className="btn sm ghost danger-text"
-              onClick={() => {
-                update((d) => {
-                  d.goals = d.goals.filter((x) => x.id !== g.id);
-                });
-                toast('Goal deleted', { label: 'Undo', run: undo });
-              }}
-            >
+            <button className="btn sm ghost danger-text" onClick={remove}>
               <Trash2 size={14} /> Delete
             </button>
           </div>

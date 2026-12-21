@@ -74,8 +74,16 @@ function normPlan(v: unknown, cats: Set<string>): Plan | null {
           ),
         }
       : {}),
+    ...(start !== end && isObj(v.ticks) ? normTicks(v.ticks, v.repeat === 'yearly' ? null : [start, end]) : {}),
     createdAt: str(v.createdAt, 40) || new Date().toISOString(),
   };
+}
+
+/** Keeps valid ticked days; for a one-off plan, only days inside it. */
+function normTicks(v: Obj, range: [string, string] | null): { ticks?: Record<string, 1> } {
+  const ticks: Record<string, 1> = {};
+  for (const k of Object.keys(v)) if (v[k] && isValidIso(k) && (!range || (k >= range[0] && k <= range[1]))) ticks[k] = 1;
+  return Object.keys(ticks).length ? { ticks } : {};
 }
 
 function normHabit(v: unknown, i: number): Habit | null {

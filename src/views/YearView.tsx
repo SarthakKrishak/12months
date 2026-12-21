@@ -2,7 +2,7 @@ import { CalendarRange, Eye, LayoutGrid, ListCollapse, Plus, Rows3 } from 'lucid
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { addDays, dayOf, daysBetween, daysInMonth, fmtDay, fmtRange, isoOf, MONTHS, weekday, yearOf, yearProgress } from '../lib/dates';
 import { isDone } from '../lib/habits';
-import { layoutSpan, occurrences } from '../lib/plans';
+import { isMultiDay, layoutSpan, occurrences, planLength, tickedDays } from '../lib/plans';
 import type { Category, Habit, ISODate, MonthReview, Plan } from '../lib/types';
 import { useStore } from '../state/store';
 import { useUI } from '../state/ui';
@@ -438,6 +438,7 @@ export const MonthRow = memo(function MonthRow({
           const cat = sl.plan.categoryId ? catById.get(sl.plan.categoryId) : undefined;
           const span = sl.to - sl.from + 1;
           const oneDay = sl.days === 1 && !sl.contL && !sl.contR;
+          const ticked = !sl.plan.outcome && isMultiDay(sl.plan) ? tickedDays(sl.plan) : 0;
           const cls = ['ev', `c-${cat?.color ?? 'slate'}`, oneDay && 'one', sl.contL && 'cl', sl.contR && 'cr', sl.plan.outcome === 'missed' && 'missed', sl.plan.outcome === 'done' && 'done', sl.plan.end < today && 'past']
             .filter(Boolean)
             .join(' ');
@@ -454,13 +455,14 @@ export const MonthRow = memo(function MonthRow({
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => onOpenPlan?.({ id: sl.plan.id, on: sl.plan.start })}
               title={`${sl.plan.title}\n${fmtRange(sl.plan.start, sl.plan.end)}${cat ? ` · ${cat.name}` : ''}${sl.plan.repeat === 'yearly' ? ' · every year' : ''}${
-                sl.plan.outcome ? ` · ${sl.plan.outcome === 'done' ? 'happened' : 'didn’t happen'}` : ''
+                sl.plan.outcome ? ` · ${sl.plan.outcome === 'done' ? 'happened' : 'didn’t happen'}` : ticked ? ` · ${ticked} of ${planLength(sl.plan)} days done` : ''
               }${sl.plan.notes ? `\n\n${sl.plan.notes}` : ''}`}
               tabIndex={onOpenPlan ? 0 : -1}
             >
               <span className="ev-label">
                 {hideTitles ? cat?.name ?? '' : sl.plan.title}
                 {sl.plan.repeat === 'yearly' && <span className="ev-rep"> ↻</span>}
+                {ticked > 0 && <span className="ev-prog"> {ticked}/{planLength(sl.plan)}</span>}
               </span>
               <span className="ev-line" aria-hidden />
             </button>

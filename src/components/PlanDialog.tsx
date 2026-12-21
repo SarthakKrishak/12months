@@ -1,7 +1,7 @@
 import { CalendarRange, Check, CircleDashed, Repeat, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { uid } from '../lib/data';
-import { daysBetween, fmtRange, isValidIso } from '../lib/dates';
+import { addDays, dayOf, daysBetween, fmtDay, fmtRange, isValidIso, WEEKDAYS, weekday } from '../lib/dates';
 import type { Outcome, Plan } from '../lib/types';
 import { setPlanOutcome } from '../state/actions';
 import { useStore } from '../state/store';
@@ -39,10 +39,28 @@ export function PlanDialog({ target, onClose }: { target: PlanTarget; onClose: (
   const [start, end] = valid && draft.end < draft.start ? [draft.end, draft.start] : [draft.start, draft.end];
   const length = valid ? daysBetween(start, end) + 1 : 0;
   const ended = valid && end < today;
+  // Multi-day plans can be ticked off day by day (for a yearly plan, this year's days).
+  const occStart = draft.repeat === 'yearly' && on ? on : start;
+  const dayList = valid && length > 1 && length <= 62 ? Array.from({ length }, (_, i) => addDays(occStart, i)) : [];
+  const dayOn = (d: string) => status === 'done' || !!draft.ticks?.[d];
+  const tickedCount = dayList.filter(dayOn).length;
+  const toggleDay = (day: string) => {
+    const ticks: Record<string, 1> = { ...(draft.ticks ?? {}) };
+    if (status === 'done') for (const d of dayList) ticks[d] = 1;
+    if (ticks[day]) delete ticks[day];
+    else ticks[day] = 1;
+    const n = dayList.filter((d) => ticks[d]).length;
+    setDraft((x) => ({ ...x, ticks }));
+    setStatus(n === dayList.length ? 'done' : status === 'missed' && n === 0 ? 'missed' : null);
+  };
 
   const commit = () => {
     if (!valid) return;
     const plan: Plan = { ...draft, start, end, title: draft.title.trim() || 'Untitled plan' };
+    // Keep only ticks that still fall inside the plan, and none on a one-day plan.
+    const kept = Object.keys(plan.ticks ?? {}).filter((d) => start !== end && (plan.repeat === 'yearly' || (d >= start && d <= end)));
+    if (kept.length) plan.ticks = Object.fromEntries(kept.map((d) => [d, 1 as const]));
+    else delete plan.ticks;
     update((d) => {
       const i = d.plans.findIndex((p) => p.id === plan.id);
       if (i >= 0) d.plans[i] = plan;
@@ -150,6 +168,34 @@ export function PlanDialog({ target, onClose }: { target: PlanTarget; onClose: (
             ))}
           </div>
         </div>
+        {dayList.length > 0 && (
+          <div className="field">
+            <span className="field-label">
+              Days ticked off · {tickedCount} of {dayList.length}
+            </span>
+            <div className="day-ticks" role="group" aria-label="Days ticked off">
+              {dayList.map((d) => {
+                const isOn = dayOn(d);
+                return (
+                  <button
+                    type="button"
+                    key={d}
+                    className={`day-tick ${isOn ? 'on' : ''} ${d === today ? 'today' : ''}`}
+                    aria-pressed={isOn}
+                    aria-label={fmtDay(d)}
+                    title={`${fmtDay(d)}${isOn ? ' · done' : ''}`}
+                    onClick={() => toggleDay(d)}
+                  >
+                    <small>{WEEKDAYS[weekday(d)].slice(0, 2)}</small>
+                    <b>{dayOf(d)}</b>
+                    {isOn && <Check size={11} strokeWidth={3.5} />}
+                  </button>
+                );
+              })}
+            </div>
+            <span className="field-hint">Tick the days you’ve done. The plan is marked done when every day is ticked.</span>
+          </div>
+        )}
         <button type="submit" hidden />
       </form>
     </Modal>
