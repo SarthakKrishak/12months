@@ -8,6 +8,7 @@ import {
   Download,
   Flame,
   Home,
+  ListTodo,
   Palette,
   Plus,
   Search,
@@ -18,18 +19,21 @@ import {
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { fmtRange, yearOf } from '../lib/dates';
+import { addDays, fmtRange, mondayOf, yearOf } from '../lib/dates';
 import { downloadIcs } from '../lib/exporters';
-import { upcoming } from '../lib/plans';
+import { occurrences, upcoming } from '../lib/plans';
+import { parseQuickPlan } from '../lib/quickadd';
+import { addPlan, addTask } from '../state/actions';
 import { useStore } from '../state/store';
 import { useUI } from '../state/ui';
 import { useLayer } from './Modal';
+import { describeQuick } from './QuickAdd';
 import { downloadBackup } from './SettingsDialog';
 import './palette.css';
 
 interface Item {
   id: string;
-  group: 'Actions' | 'Plans' | 'Goals' | 'Habits';
+  group: 'Add a plan' | 'Actions' | 'Plans' | 'Goals' | 'Habits' | 'Create';
   label: string;
   hint?: string;
   icon: LucideIcon;
@@ -38,10 +42,10 @@ interface Item {
   run: () => void;
 }
 
-const GROUPS: Item['group'][] = ['Actions', 'Plans', 'Goals', 'Habits'];
+const GROUPS: Item['group'][] = ['Add a plan', 'Actions', 'Plans', 'Goals', 'Habits', 'Create'];
 
 export function CommandPalette({ onClose }: { onClose: () => void }) {
-  const { data, update, markExported } = useStore();
+  const { data, update, markExported, toast, undo } = useStore();
   const ui = useUI();
   const { today } = ui;
   const panel = useRef<HTMLDivElement>(null);
@@ -52,6 +56,12 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
   const catColor = useMemo(() => new Map(data.categories.map((c) => [c.id, c.color])), [data.categories]);
 
+  // Only the year view follows the plan's year; elsewhere the page would change under the dialog.
+  const openPlanOn = (id: string, on: string) => {
+    if (ui.view === 'year') ui.setYear(yearOf(on));
+    ui.openPlan({ id, on });
+  };
+
   const actions: Item[] = useMemo(() => {
     const nextTheme = data.settings.theme === 'system' ? 'light' : data.settings.theme === 'light' ? 'dark' : 'system';
     return [
@@ -60,7 +70,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       { id: 'a-habits', group: 'Actions', label: 'Go to Habits', icon: Flame, keywords: 'streak', run: () => ui.setView('habits') },
       { id: 'a-goals', group: 'Actions', label: 'Go to Goals', icon: Target, keywords: 'quarter okr', run: () => ui.setView('goals') },
       { id: 'a-review', group: 'Actions', label: 'Go to Review', icon: BarChart3, keywords: 'retro reflection year end', run: () => ui.setView('review') },
-      { id: 'a-new', group: 'Actions', label: 'New plan', icon: Plus, keywords: 'add create event', run: () => ui.openPlan({ start: today, end: today }) },
+      { id: 'a-new', group: 'Actions', label: 'New plan', icon: Plus, keywords: 'add create event', run: () => { const day = yearOf(today) === ui.year ? today : `${ui.year}-01-01`; ui.openPlan({ start: day, end: day }); } },
       { id: 'a-thisyear', group: 'Actions', label: 'Jump to this year', hint: String(yearOf(today)), icon: Undo2, keywords: 'today current', run: () => ui.setYear(yearOf(today)) },
       {
         id: 'a-theme',
@@ -83,6 +93,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         },
       },
       { id: 'a-ics', group: 'Actions', label: 'Export calendar (.ics)', icon: CalendarPlus, keywords: 'google apple outlook ical', run: () => downloadIcs(data, null) },
+      { id: 'a-import', group: 'Actions', label: 'Import a calendar (.ics)', icon: CalendarPlus, keywords: 'google apple outlook events upload', run: () => ui.openSettings() },
       { id: 'a-settings', group: 'Actions', label: 'Settings', icon: SettingsIcon, keywords: 'preferences data categories', run: () => ui.openSettings() },
       { id: 'a-help', group: 'Actions', label: 'Help & shortcuts', icon: CircleHelp, keywords: 'keyboard how', run: () => ui.openHelp() },
     ];
@@ -101,10 +112,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           hint: fmtRange(p.start, p.end),
           icon: CalendarDays,
           color: (p.categoryId && catColor.get(p.categoryId)) || 'slate',
-          run: () => {
-            ui.setYear(yearOf(p.start));
-            ui.openPlan({ id: p.id });
-          },
+          run: () => openPlanOn(p.id, p.start),
         }));
       return [...actions, ...next];
     }
@@ -120,10 +128,8 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         hint: `${fmtRange(p.start, p.end)}${p.repeat === 'yearly' ? ' · every year' : ''}`,
         icon: CalendarDays,
         color: (p.categoryId && catColor.get(p.categoryId)) || 'slate',
-        run: () => {
-          ui.setYear(yearOf(p.start));
-          ui.openPlan({ id: p.id });
-        },
+        // A yearly plan opens on its next occurrence, so its status is this time's and not the first year's.
+        run: () => openPlanOn(p.id, (p.repeat === 'yearly' && occurrences([p], today, addDays(today, 366))[0]?.start) || p.start),
       }));
     const goals = data.goals
       .filter((g) => match(g.text, g.notes))
@@ -151,10 +157,41 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         color: h.color,
         run: () => {
           ui.setView('habits');
-          ui.setSpotlight(h.id);
+          window.setTimeout(() => document.getElementById(`habit-${h.id}`)?.scrollIntoView({ block: 'center' }), 60);
         },
       }));
-    return [...acts, ...plans, ...goals, ...habits];
+    const text = query.trim();
+    const quick = parseQuickPlan(text, today, data.categories);
+    const add: Item[] = quick
+      ? [
+          {
+            id: 'q-add',
+            group: 'Add a plan',
+            label: `Add “${quick.title}”`,
+            hint: describeQuick(quick, data.categories, today),
+            icon: Plus,
+            run: () => {
+              update((d) => addPlan(d, quick));
+              toast(`Added “${quick.title}”`, { label: 'Undo', run: undo });
+            },
+          },
+        ]
+      : [];
+    const create: Item[] = [
+      ...(quick ? [] : [{ id: 'c-plan', group: 'Create' as const, label: `New plan “${text}”`, hint: 'pick a date', icon: Plus, run: () => ui.openPlan({ start: today, end: today, title: text }) }]),
+      {
+        id: 'c-task',
+        group: 'Create',
+        label: `To-do “${text}”`,
+        hint: 'this week',
+        icon: ListTodo,
+        run: () => {
+          update((d) => addTask(d, mondayOf(today), text));
+          toast('Added to this week', { label: 'Undo', run: undo });
+        },
+      },
+    ];
+    return [...add, ...acts, ...plans, ...goals, ...habits, ...create];
   }, [query, actions, data, today, catColor, ui]);
 
   const sel = Math.min(active, Math.max(0, items.length - 1));
@@ -194,7 +231,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           <input
             autoFocus
             value={query}
-            placeholder="Search plans, goals and habits, or type a command…"
+            placeholder="Search, or add: Goa trip 12–16 Jan #travel"
             aria-label="Search"
             role="combobox"
             aria-expanded="true"

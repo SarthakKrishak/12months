@@ -5,6 +5,8 @@ import { fileBackupSupported, listSnapshots, readSnapshot, storageInfo, takeSnap
 import type { AppData, Settings } from '../lib/types';
 import { useStore } from '../state/store';
 import { ColorPicker } from '../views/HabitsView';
+import { todayIso } from '../lib/dates';
+import { IcsImport } from './IcsImport';
 import { Confirm, Modal } from './Modal';
 
 type Tab = 'data' | 'look' | 'categories';
@@ -14,7 +16,7 @@ export function downloadBackup(data: AppData) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `12months-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `12months-backup-${todayIso()}.json`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -143,6 +145,8 @@ function DataTab() {
           <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={(e) => onFile(e.target.files?.[0])} />
         </div>
       </div>
+
+      <IcsImport />
 
       {fileBackupSupported() && (
         <div className="settings-block">

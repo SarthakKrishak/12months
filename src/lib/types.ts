@@ -53,6 +53,14 @@ export interface Habit {
 export interface WeekEntry {
   focus: string;
   notes: string;
+  /** Small to-dos for the week. Left out when there are none. */
+  tasks?: Task[];
+}
+
+export interface Task {
+  id: string;
+  text: string;
+  done: boolean;
 }
 
 /** quarter 0 is a goal for the whole year. */

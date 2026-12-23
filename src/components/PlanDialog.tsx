@@ -1,5 +1,5 @@
 import { CalendarRange, Check, CircleDashed, Repeat, Trash2, X } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { uid } from '../lib/data';
 import { addDays, dayOf, daysBetween, fmtDay, fmtRange, isValidIso, WEEKDAYS, weekday } from '../lib/dates';
 import type { Outcome, Plan } from '../lib/types';
@@ -16,7 +16,7 @@ export function PlanDialog({ target, onClose }: { target: PlanTarget; onClose: (
     () =>
       existing ?? {
         id: uid(),
-        title: '',
+        title: 'title' in target ? target.title ?? '' : '',
         start: 'start' in target ? target.start : today,
         end: 'end' in target ? target.end : today,
         categoryId: data.categories.find((c) => !c.hidden)?.id ?? null,
@@ -35,7 +35,15 @@ export function PlanDialog({ target, onClose }: { target: PlanTarget; onClose: (
   if ('id' in target && !existing) return null;
 
   const set = <K extends keyof Plan>(k: K, v: Plan[K]) => setDraft((d) => ({ ...d, [k]: v }));
-  const valid = isValidIso(draft.start) && isValidIso(draft.end);
+  const inRange = (d: string) => isValidIso(d) && d >= '1900' && d < '3000';
+  const valid = inRange(draft.start) && inRange(draft.end);
+  // Moving the start moves the whole plan, so a new date never stretches it by accident.
+  const span = useRef(daysBetween(draft.start, draft.end));
+  const setStart = (v: string) => setDraft((d) => ({ ...d, start: v, end: isValidIso(v) ? addDays(v, span.current) : d.end }));
+  const setEnd = (v: string) => {
+    if (isValidIso(v) && isValidIso(draft.start)) span.current = Math.max(0, daysBetween(draft.start, v));
+    set('end', v);
+  };
   const [start, end] = valid && draft.end < draft.start ? [draft.end, draft.start] : [draft.start, draft.end];
   const length = valid ? daysBetween(start, end) + 1 : 0;
   const ended = valid && end < today;
@@ -123,11 +131,11 @@ export function PlanDialog({ target, onClose }: { target: PlanTarget; onClose: (
             <span className="field-label">
               <CalendarRange size={13} /> Starts
             </span>
-            <input type="date" value={draft.start} onChange={(e) => set('start', e.target.value)} />
+            <input type="date" value={draft.start} onChange={(e) => setStart(e.target.value)} />
           </label>
           <label className="field">
             <span className="field-label">Ends</span>
-            <input type="date" value={draft.end} onChange={(e) => set('end', e.target.value)} />
+            <input type="date" value={draft.end} onChange={(e) => setEnd(e.target.value)} />
           </label>
         </div>
         <div className="field">

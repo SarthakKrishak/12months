@@ -99,6 +99,9 @@ export function YearView() {
           </div>
           <span className="tabular">{prog.sub}</span>
         </div>
+        <button className="btn primary" onClick={() => openPlan({ start: defaultDay, end: defaultDay })} title="New plan (N)">
+          <Plus size={16} /> New plan
+        </button>
       </header>
 
       <div className="year-tools">
@@ -161,10 +164,6 @@ export function YearView() {
             </button>
           ))}
         </div>
-        <span className="spacer" />
-        <button className="btn primary" onClick={() => openPlan({ start: defaultDay, end: defaultDay })} title="New plan (N)">
-          <Plus size={16} /> New plan
-        </button>
       </div>
 
       {data.plans.length === 0 && (

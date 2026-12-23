@@ -1,9 +1,11 @@
 // Offline support. The build stamps a fresh version into CACHE, so every deploy starts a clean cache.
 const CACHE = '12months-__BUILD_ID__';
 const SHELL = ['./', './index.html', './favicon.svg', './theme-boot.js', './manifest.webmanifest', './icon-192.png'];
+// The app's own scripts, styles and fonts, listed by the build. Without them the first visit would not work offline.
+const ASSETS = [/*__ASSETS__*/];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll([...SHELL, ...ASSETS])));
   self.skipWaiting();
 });
 
@@ -21,8 +23,11 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('./index.html', copy));
+          // Never keep an error page as the offline copy.
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put('./index.html', copy));
+          }
           return res;
         })
         .catch(() => caches.match('./index.html'))

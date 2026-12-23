@@ -1,4 +1,8 @@
-try {
-  var t = JSON.parse(localStorage.getItem('year-planner:data') || '{}').settings;
-  if (t && (t.theme === 'light' || t.theme === 'dark')) document.documentElement.dataset.theme = t.theme;
-} catch (e) {}
+(function () {
+  var theme;
+  try {
+    theme = (JSON.parse(localStorage.getItem('year-planner:data') || '{}').settings || {}).theme;
+  } catch (e) {}
+  if (theme !== 'light' && theme !== 'dark') theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  document.documentElement.dataset.theme = theme;
+})();

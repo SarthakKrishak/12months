@@ -1,19 +1,24 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 
 /**
  * Production touches:
- * - gives the service worker a new cache version on every build, so deploys never serve stale files
+ * - gives the service worker a new cache version on every build, so deploys never serve stale files,
+ *   and the list of built files to keep for offline use (other fonts are cached when a page needs them)
  * - makes social preview URLs absolute when SITE_URL is set (crawlers need absolute og:image URLs)
  */
 function production(): Plugin {
   const site = (process.env.SITE_URL ?? '').replace(/\/$/, '');
+  let outDir = 'dist';
   return {
     name: '12months-production',
     apply: 'build',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
     transformIndexHtml(html) {
       if (!site) return html;
       return html
@@ -21,8 +26,11 @@ function production(): Plugin {
         .replace('</title>', `</title>\n    <link rel="canonical" href="${site}/" />\n    <meta property="og:url" content="${site}/" />`);
     },
     closeBundle() {
-      const sw = resolve(process.cwd(), 'dist/sw.js');
-      if (existsSync(sw)) writeFileSync(sw, readFileSync(sw, 'utf8').replace('__BUILD_ID__', Date.now().toString(36)));
+      const sw = resolve(outDir, 'sw.js');
+      if (!existsSync(sw)) return;
+      const assets = readdirSync(resolve(outDir, 'assets')).filter((f) => /\.(js|css)$|-latin-(ext-)?wght-/.test(f));
+      const list = assets.map((f) => `'./assets/${f}'`).join(', ');
+      writeFileSync(sw, readFileSync(sw, 'utf8').replace('__BUILD_ID__', Date.now().toString(36)).replace('/*__ASSETS__*/', list));
     },
   };
 }

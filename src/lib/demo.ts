@@ -71,8 +71,11 @@ export function sampleYear(today: ISODate): AppData {
   d.habits = [habit('Read 20 min', 'purple', 7, 0.82, 0), habit('Gym', 'green', 3, 0.5, 1), habit('Meditate', 'blue', 7, 0.7, 2)];
 
   const mon = mondayOf(today);
-  d.weeks[mon] = { focus: 'Wrap up the year and plan the next one', notes: 'Book the retro slot. Clear the inbox before the break.' };
-  d.weeks[addDays(mon, -7)] = { focus: 'Finish the Rust lab', notes: '' };
+  d.weeks[mon] = { focus: 'Wrap up the year and plan the next one', notes: 'Book the retro slot. Clear the inbox before the break.', tasks: [
+    { id: uid(), text: 'Book the retro slot', done: true },
+    { id: uid(), text: 'Clear the inbox', done: false },
+  ] };
+  d.weeks[addDays(mon, -7)] = { focus: 'Finish the Rust lab', notes: '', tasks: [{ id: uid(), text: 'Send the lab write-up', done: false }] };
 
   const goal = (text: string, quarter: Quarter, done: boolean, progress = done ? 100 : 0, order = 0): Goal => ({
     id: uid(),

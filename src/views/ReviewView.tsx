@@ -1,8 +1,11 @@
 import { ArrowRight, ClipboardCopy, Printer, Star } from 'lucide-react';
 import { useMemo } from 'react';
-import { daysBetween, fmtRange, isoOf, MONTHS, weeksOfYear } from '../lib/dates';
+import { OutcomeList } from '../components/OutcomeList';
+import { ColumnChart, RankedBars, type Series } from '../components/Charts';
+import { daysBetween, fmtRange, isoOf, MONTHS, MONTHS_SHORT, weeksOfYear } from '../lib/dates';
 import { countInYear, perfectStats } from '../lib/habits';
-import { occurrences, overlaps, sortPlans } from '../lib/plans';
+import { needsOutcome, occurrences, overlaps, sortPlans } from '../lib/plans';
+import { daysByCategory, habitConsistencyByMonth, outcomesByMonth } from '../lib/stats';
 import type { AppData, MonthReview, YearReview } from '../lib/types';
 import { useStore } from '../state/store';
 import { useUI } from '../state/ui';
@@ -17,6 +20,22 @@ export const PROMPTS: { id: string; q: string; hint: string }[] = [
   { id: 'next', q: 'Three things for next year', hint: 'These make a good start for next year’s big goals.' },
 ];
 
+const OUTCOME_SERIES: Series[] = [
+  { key: 'done', name: 'Happened', cls: 's-done' },
+  { key: 'missed', name: 'Didn’t happen', cls: 's-missed' },
+  { key: 'unmarked', name: 'Not marked', cls: 's-unmarked' },
+  { key: 'ahead', name: 'Still ahead', cls: 's-ahead' },
+];
+const RATE_SERIES: Series[] = [{ key: 'rate', name: 'of weekly targets hit', cls: 's-rate' }];
+
+/** A round top for a count axis, with at most four gridlines. */
+export function niceScale(top: number) {
+  const steps = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
+  const step = steps.find((s) => top / s <= 4) ?? Math.ceil(top / 4);
+  const max = Math.max(step, Math.ceil(top / step) * step);
+  return { max, ticks: Array.from({ length: max / step + 1 }, (_, i) => i * step) };
+}
+
 const EMPTY_MONTH: MonthReview = { theme: '', rating: 0, highlight: '', notes: '' };
 const EMPTY_YEAR: YearReview = { word: '', rating: 0, answers: {} };
 
@@ -24,7 +43,6 @@ export function yearStats(data: AppData, year: number, today: string) {
   const from = isoOf(year, 0, 1);
   const to = isoOf(year, 11, 31);
   const plans = occurrences(data.plans, from, to);
-  const ended = plans.filter((p) => p.end < today);
   const days = new Set<string>();
   for (const p of plans) {
     const a = p.start < from ? from : p.start;
@@ -41,7 +59,7 @@ export function yearStats(data: AppData, year: number, today: string) {
     plans: plans.length,
     done: plans.filter((p) => p.outcome === 'done').length,
     missed: plans.filter((p) => p.outcome === 'missed').length,
-    undecided: ended.filter((p) => !p.outcome).length,
+    undecided: sortPlans(plans.filter((p) => needsOutcome(p, today))),
     plannedDays: days.size,
     goals: goals.length,
     goalsDone: goals.filter((g) => g.done).length,
@@ -57,6 +75,13 @@ export function ReviewView() {
   const stats = useMemo(() => yearStats(data, year, today), [data, year, today]);
   const review = data.years[year] ?? EMPTY_YEAR;
   const cat = (id: string | null) => data.categories.find((c) => c.id === id);
+  const charts = useMemo(() => {
+    const outcomes = outcomesByMonth(data, year, today);
+    const habitMonths = habitConsistencyByMonth(data.habits, year, today);
+    const cats = daysByCategory(data, year);
+    return { outcomes, habitMonths, cats, scale: niceScale(Math.max(1, ...outcomes.map((o) => o.done + o.missed + o.unmarked + o.ahead))) };
+  }, [data, year, today]);
+  const hasHabitData = charts.habitMonths.some((m) => m.total > 0);
 
   const setYearField = (fn: (r: YearReview) => void, key: string) =>
     update((d) => {
@@ -128,10 +153,74 @@ export function ReviewView() {
         <Num n={stats.perfect.count} label="perfect weeks" good />
         <Num n={stats.busiest} label="busiest month" />
       </section>
-      {stats.undecided > 0 && (
-        <p className="banner" style={{ margin: 0 }}>
-          {stats.undecided} finished plan{stats.undecided > 1 ? 's have' : ' has'} no outcome yet. Mark them in the “Did it happen?” card on the Today page.
-        </p>
+      {stats.undecided.length > 0 && (
+        <section className="card card-pad no-print">
+          <div className="card-head">
+            <h2>Did it happen?</h2>
+            <span className="badge">{stats.undecided.length} to mark</span>
+          </div>
+          <OutcomeList plans={stats.undecided} />
+        </section>
+      )}
+
+      {(stats.plans > 0 || hasHabitData) && (
+        <>
+          <h2>The year in charts</h2>
+          <div className="review-charts">
+            {stats.plans > 0 && (
+              <section className="card card-pad chart-card wide">
+                <div className="chart-head">
+                  <h3>What became of your plans</h3>
+                  <p>Each plan is counted in the month it starts. Click a month to jump to it.</p>
+                </div>
+                <ColumnChart
+                  label={`Plans per month in ${year}, by outcome`}
+                  series={OUTCOME_SERIES}
+                  max={charts.scale.max}
+                  ticks={charts.scale.ticks}
+                  columns={charts.outcomes.map((o, m) => ({ key: String(m), tick: MONTHS_SHORT[m], title: `${MONTHS[m]} ${year}`, values: { ...o } }))}
+                  onPick={(c) => document.getElementById(`review-month-${c.key}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+                />
+              </section>
+            )}
+            {hasHabitData && (
+              <section className="card card-pad chart-card">
+                <div className="chart-head">
+                  <h3>Habits on target</h3>
+                  <p>Share of weekly targets hit across all habits, month by month.</p>
+                </div>
+                <ColumnChart
+                  label={`Share of weekly habit targets hit per month in ${year}`}
+                  series={RATE_SERIES}
+                  max={100}
+                  ticks={[0, 50, 100]}
+                  fmt={(v) => `${v}%`}
+                  height={140}
+                  columns={charts.habitMonths.map((h, m) => ({
+                    key: String(m),
+                    tick: MONTHS_SHORT[m][0],
+                    title: `${MONTHS[m]} ${year}`,
+                    values: { rate: h.pct ?? 0 },
+                    note: h.total ? `${h.hit} of ${h.total} habit-weeks on target` : 'No weeks to count yet',
+                  }))}
+                />
+              </section>
+            )}
+            {charts.cats.length > 1 && (
+              <section className="card card-pad chart-card">
+                <div className="chart-head">
+                  <h3>Where your days went</h3>
+                  <p>Days with a plan, by category.</p>
+                </div>
+                <RankedBars
+                  label={`Days with a plan in ${year}, by category`}
+                  fmt={(v) => `${v} day${v === 1 ? '' : 's'}`}
+                  rows={charts.cats.map((c) => ({ key: c.category?.id ?? 'none', name: c.category?.name ?? 'No category', dot: `c-${c.category?.color ?? 'slate'}`, value: c.days }))}
+                />
+              </section>
+            )}
+          </div>
+        </>
       )}
 
       <h2>Month by month</h2>
@@ -140,7 +229,7 @@ export function ReviewView() {
           const r = data.months[`${year}-${String(m + 1).padStart(2, '0')}`] ?? EMPTY_MONTH;
           const plans = sortPlans(occurrences(data.plans, isoOf(year, m, 1), isoOf(year, m, 31)));
           return (
-            <section key={m} className="card month-card">
+            <section key={m} id={`review-month-${m}`} className="card month-card">
               <div className="card-head" style={{ marginBottom: 0 }}>
                 <h3>{name}</h3>
                 <Stars value={r.rating} max={5} onChange={(v) => setMonth(m, (x) => void (x.rating = v))} />

@@ -31,10 +31,13 @@
 .t-habit-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .t-habit-name { font-weight: 600; font-size: 14px; }
 .t-habit.done .t-habit-name { color: var(--text-2); }
-.t-habit-meta { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+.t-habit-meta { display: flex; align-items: center; gap: 10px; font-size: 12px; white-space: nowrap; }
 .t-streak { display: inline-flex; align-items: center; gap: 3px; color: var(--sun); font-weight: 600; }
 .t-streak.zero { color: var(--text-3); font-weight: 500; }
-.t-dots { display: inline-flex; gap: 4px; flex: none; }
+.t-dots { display: inline-flex; flex: none; margin-right: -4px; }
+.t-dots button { display: grid; place-items: center; width: 16px; height: 32px; border-radius: 4px; }
+.t-dots button:disabled { opacity: 1; }
+.t-dots button:hover:not(:disabled) i { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--c); }
 .t-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--surface-3); }
 .t-dots i.on { background: var(--c); }
 .t-dots i.later { opacity: 0.45; }
@@ -93,7 +96,9 @@
   .t-day { min-height: 72px; padding: 6px 4px; }
   .t-day-item .truncate { display: none; }
   .t-day-items { flex-direction: row; flex-wrap: wrap; }
-  .t-dots i { width: 7px; height: 7px; }
+  .t-dots button { width: 19px; }
+  .t-habit-meta .t-long { display: none; }
+  .t-dots i { width: 9px; height: 9px; }
 }
 
 .t-soon-item { display: flex; align-items: center; gap: 6px; }

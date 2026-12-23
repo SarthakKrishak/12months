@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarRange, Check, Flame, Plus, Repeat, Sparkles, Target, X } from 'lucide-react';
+import { ArrowRight, CalendarRange, Check, Flame, ListTodo, Plus, Repeat, Sparkles, Target } from 'lucide-react';
 import { useMemo } from 'react';
 import { addDays, daysBetween, fmtDay, fmtRange, isoWeekOf, MONTHS, monthOf, mondayOf, quarterOfMonth, WEEKDAYS, yearOf, yearProgress } from '../lib/dates';
 import { goalProgress } from '../lib/goals';
@@ -10,6 +10,9 @@ import { useStore } from '../state/store';
 import { useUI } from '../state/ui';
 import './today.css';
 import { DoneToggle } from '../components/DoneToggle';
+import { OutcomeList } from '../components/OutcomeList';
+import { QuickAdd } from '../components/QuickAdd';
+import { WeekTasks } from '../components/WeekTasks';
 
 function greeting(hour: number) {
   if (hour < 5) return 'Good night';
@@ -49,20 +52,20 @@ export function TodayView() {
   const q = quarterOfMonth(monthOf(today));
   const qGoals = data.goals.filter((g) => g.year === thisYear && g.quarter === q).sort((a, b) => a.order - b.order);
   const bigGoals = data.goals.filter((g) => g.year === thisYear && g.quarter === 0).sort((a, b) => a.order - b.order);
-  const pending = sortPlans(data.plans.filter((p) => p.repeat !== 'yearly' && needsOutcome(p, today)))
-    .reverse()
-    .slice(0, 4);
+  const waiting = sortPlans(data.plans.filter((p) => needsOutcome(p, today))).reverse();
+  const pending = waiting.slice(0, 4);
+  const tasks = data.weeks[mon]?.tasks ?? [];
   const ym = today.slice(0, 7);
   const monthTheme = data.months[ym]?.theme ?? '';
   const focus = data.weeks[mon]?.focus ?? '';
 
-  const tick = (id: string) => {
+  const tick = (id: string, day = today) => {
     let nowDone = false;
     update((d) => {
-      nowDone = toggleHabitDay(d, id, today);
+      nowDone = toggleHabitDay(d, id, day);
     });
     const h = data.habits.find((x) => x.id === id);
-    if (nowDone && h) toast(habitMessage({ ...h, days: { ...h.days, [today]: 1 } }, today, today));
+    if (nowDone && h) toast(habitMessage({ ...h, days: { ...h.days, [day]: 1 } }, day, today));
   };
 
   const toggleGoal = (id: string) =>
@@ -157,13 +160,22 @@ export function TodayView() {
                             {s.n ? `${s.n}-${s.unit}` : 'no streak'}
                           </span>
                           <span className="faint">
-                            {n}/{h.target} this week
+                            {n}/{h.target}<span className="t-long"> this week</span>
                           </span>
                         </span>
                       </div>
-                      <span className="t-dots" aria-hidden>
+                      <span className="t-dots" role="group" aria-label={`${h.name} this week`}>
                         {days.map((d) => (
-                          <i key={d} className={`${isDone(h, d) ? 'on' : ''} ${d === today ? 'now' : ''} ${d > today ? 'later' : ''}`} />
+                          <button
+                            key={d}
+                            disabled={d > today}
+                            aria-pressed={isDone(h, d)}
+                            aria-label={`${h.name}, ${fmtDay(d)}`}
+                            title={d > today ? fmtDay(d) : `${fmtDay(d)} · ${isDone(h, d) ? 'done, click to undo' : 'click to mark done'}`}
+                            onClick={() => tick(h.id, d)}
+                          >
+                            <i className={`${isDone(h, d) ? 'on' : ''} ${d === today ? 'now' : ''} ${d > today ? 'later' : ''}`} />
+                          </button>
                         ))}
                       </span>
                     </li>
@@ -171,6 +183,21 @@ export function TodayView() {
                 })}
               </ul>
             )}
+          </section>
+
+          {/* To-dos */}
+          <section className="card card-pad" aria-labelledby="t-tasks">
+            <div className="card-head">
+              <h2 id="t-tasks">
+                <ListTodo size={16} className="t-ico" /> This week’s to-dos
+              </h2>
+              {tasks.length > 0 && (
+                <span className={`badge ${tasks.every((t) => t.done) ? 'good' : ''}`}>
+                  {tasks.filter((t) => t.done).length}/{tasks.length} done
+                </span>
+              )}
+            </div>
+            <WeekTasks key={mon} mon={mon} current />
           </section>
 
           {/* Goals */}
@@ -230,13 +257,9 @@ export function TodayView() {
                 <CalendarRange size={16} className="t-ico" /> Coming up
               </h2>
             </div>
+            <QuickAdd />
             {soon.length === 0 ? (
-              <div className="t-empty">
-                <p className="empty">Nothing in the next four months. Trips, launches and birthdays go here.</p>
-                <button className="btn sm" onClick={() => openPlan({ start: today, end: today })}>
-                  <Plus size={14} /> Add a plan
-                </button>
-              </div>
+              <p className="empty">Nothing in the next four months. Trips, launches and birthdays go here.</p>
             ) : (
               <ul className="t-soon">
                 {soon.map((p) => {
@@ -340,44 +363,13 @@ export function TodayView() {
             <section className="card card-pad" aria-labelledby="t-outcome">
               <div className="card-head">
                 <h2 id="t-outcome">Did it happen?</h2>
+                {waiting.length > pending.length && (
+                  <button className="link" onClick={() => setView('review')}>
+                    See all in Review <ArrowRight size={13} />
+                  </button>
+                )}
               </div>
-              <ul className="t-outcomes">
-                {pending.map((p) => (
-                  <li key={p.id} className={`c-${colorOf(p)}`}>
-                    <button className="t-outcome-main" onClick={() => openPlan({ id: p.id, on: p.start })}>
-                      <i className="dot" />
-                      <span className="truncate grow">{p.title}</span>
-                      <small className="faint">{fmtRange(p.start, p.end)}</small>
-                    </button>
-                    <button
-                      className="icon-btn sm t-yes"
-                      aria-label={`${p.title}: it happened`}
-                      title="It happened"
-                      onClick={() =>
-                        update((d) => {
-                          const x = d.plans.find((k) => k.id === p.id);
-                          if (x) x.outcome = 'done';
-                        })
-                      }
-                    >
-                      <Check size={15} />
-                    </button>
-                    <button
-                      className="icon-btn sm t-no"
-                      aria-label={`${p.title}: it didn’t happen`}
-                      title="It didn’t happen"
-                      onClick={() =>
-                        update((d) => {
-                          const x = d.plans.find((k) => k.id === p.id);
-                          if (x) x.outcome = 'missed';
-                        })
-                      }
-                    >
-                      <X size={15} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <OutcomeList plans={pending} />
             </section>
           )}
         </div>

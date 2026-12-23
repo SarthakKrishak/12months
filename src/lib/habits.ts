@@ -1,4 +1,4 @@
-import { addDays, isoOf, mondayOf, type Week } from './dates';
+import { addDays, isoOf, mondayOf, weekday, type Week } from './dates';
 import type { Habit, ISODate } from './types';
 
 export const isDone = (h: Habit, day: ISODate) => h.days[day] === 1;
@@ -15,12 +15,23 @@ export const weekHit = (h: Habit, mon: ISODate) => countInWeek(h, mon) >= h.targ
 export const activeInWeek = (h: Habit, mon: ISODate) =>
   h.startedOn <= addDays(mon, 6) && (!h.archivedOn || h.archivedOn >= mon);
 
+/**
+ * Whether a week says anything about a habit. A week it started or was archived in, with too few days
+ * left to reach the target, is not held against it (it still counts if the target was hit anyway).
+ */
+export function countsInWeek(h: Habit, mon: ISODate) {
+  if (!activeInWeek(h, mon)) return false;
+  const from = h.startedOn > mon ? weekday(h.startedOn) : 0;
+  const to = h.archivedOn && h.archivedOn <= addDays(mon, 6) ? weekday(h.archivedOn) : 6;
+  return to - from + 1 >= h.target || weekHit(h, mon);
+}
+
 export const activeOnDay = (h: Habit, day: ISODate) => h.startedOn <= day && (!h.archivedOn || h.archivedOn >= day);
 
 /** Every habit that was active that week hit its target. Future weeks are never perfect. */
 export function isPerfectWeek(habits: Habit[], mon: ISODate, today: ISODate) {
   if (mon > today) return false;
-  const active = habits.filter((h) => activeInWeek(h, mon));
+  const active = habits.filter((h) => countsInWeek(h, mon));
   return active.length > 0 && active.every((h) => weekHit(h, mon));
 }
 
@@ -74,9 +85,9 @@ export function countInRange(h: Habit, from: ISODate, to: ISODate) {
 
 export const countInYear = (h: Habit, year: number) => countInRange(h, isoOf(year, 0, 1), isoOf(year, 11, 31));
 
-/** Share of the habit's elapsed weeks this year that hit the target. */
+/** Share of the habit's elapsed weeks this year that hit the target. The week in progress only counts once it is hit. */
 export function weeksOnTarget(h: Habit, weeks: Week[], today: ISODate) {
-  const counted = weeks.filter((w) => w.mon <= today && activeInWeek(h, w.mon));
+  const counted = weeks.filter((w) => w.mon <= today && countsInWeek(h, w.mon) && (w.sun < today || weekHit(h, w.mon)));
   const hit = counted.filter((w) => weekHit(h, w.mon)).length;
   return { hit, total: counted.length };
 }

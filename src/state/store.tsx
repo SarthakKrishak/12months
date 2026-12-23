@@ -65,17 +65,35 @@ const TAB = uid();
 const LAST_EXPORT_KEY = 'year-planner:lastExport';
 const FIRST_USE_KEY = 'year-planner:firstUse';
 
-function readFirstUse() {
-  const t = Number(localStorage.getItem(FIRST_USE_KEY));
-  if (t > 0) return t;
-  const now = Date.now();
+/** localStorage throws in some private windows; these two dates are never worth a crash. */
+function readTime(key: string) {
   try {
-    localStorage.setItem(FIRST_USE_KEY, String(now));
+    return Number(localStorage.getItem(key)) || null;
+  } catch {
+    return null;
+  }
+}
+function writeTime(key: string, t: number) {
+  try {
+    localStorage.setItem(key, String(t));
   } catch {
     /* private mode */
   }
+}
+
+function readFirstUse() {
+  const t = readTime(FIRST_USE_KEY);
+  if (t) return t;
+  const now = Date.now();
+  writeTime(FIRST_USE_KEY, now);
   return now;
 }
+
+/** True when only display settings differ: changing the theme is not something to undo. */
+const onlySettings = (a: AppData, b: AppData) => (Object.keys(b) as (keyof AppData)[]).every((k) => k === 'settings' || a[k] === b[k]);
+
+/** Undo and redo bring back content, but leave the theme and layout as they are now. */
+const keepLook = (d: AppData, now: AppData): AppData => ({ ...d, settings: { ...now.settings, sample: d.settings.sample, onboarded: d.settings.onboarded } });
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   // Draw the year on the first frame from the synchronous mirror; IndexedDB is reconciled right after.
@@ -85,7 +103,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [persisted, setPersisted] = useState(false);
   const [backupFile, setBackupFile] = useState<BackupFileState>({ kind: 'off' });
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const [lastExport, setLastExport] = useState<number | null>(() => Number(localStorage.getItem(LAST_EXPORT_KEY)) || null);
+  const [lastExport, setLastExport] = useState<number | null>(() => readTime(LAST_EXPORT_KEY));
   const [firstUse] = useState(readFirstUse);
   const [, bump] = useState(0);
 
@@ -234,12 +252,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       x.updatedAt = new Date().toISOString();
     });
 
+  /** A toast's Undo reverts the latest change, so it must go once something newer has happened. */
+  const dropUndoToasts = useCallback(() => setToasts((t) => (t.some((x) => x.action) ? t.filter((x) => !x.action) : t)), []);
+
   const update = useCallback<Store['update']>(
     (recipe, key) => {
       const prev = dataRef.current;
       if (!prev) return;
       const changed = produce(prev, recipe);
       if (changed === prev) return;
+      if (onlySettings(prev, changed)) {
+        commit(stamp(changed, prev.rev + 1));
+        return;
+      }
+      dropUndoToasts();
       const now = Date.now();
       const merge = key && key === lastKey.current && now - lastTime.current < 1500;
       if (!merge) {
@@ -251,7 +277,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       future.current = [];
       commit(stamp(changed, prev.rev + 1));
     },
-    [commit]
+    [commit, dropUndoToasts]
   );
 
   const undo = useCallback(() => {
@@ -260,9 +286,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!cur || !prev) return;
     future.current.push(cur);
     lastKey.current = undefined;
-    commit(stamp(prev, cur.rev + 1));
+    dropUndoToasts();
+    commit(stamp(keepLook(prev, cur), cur.rev + 1));
     bump((n) => n + 1);
-  }, [commit]);
+  }, [commit, dropUndoToasts]);
 
   const redo = useCallback(() => {
     const cur = dataRef.current;
@@ -270,9 +297,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!cur || !next) return;
     past.current.push(cur);
     lastKey.current = undefined;
-    commit(stamp(next, cur.rev + 1));
+    dropUndoToasts();
+    commit(stamp(keepLook(next, cur), cur.rev + 1));
     bump((n) => n + 1);
-  }, [commit]);
+  }, [commit, dropUndoToasts]);
 
   const replace = useCallback<Store['replace']>(
     async (next, reason) => {
@@ -287,10 +315,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       future.current = [];
       lastKey.current = undefined;
+      dropUndoToasts();
       commit(stamp(next, (cur?.rev ?? 0) + 1));
       await flush();
     },
-    [commit, flush]
+    [commit, flush, dropUndoToasts]
   );
 
   /* ---------- Backup file ---------- */
@@ -336,7 +365,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const markExported = useCallback(() => {
     const now = Date.now();
-    localStorage.setItem(LAST_EXPORT_KEY, String(now));
+    writeTime(LAST_EXPORT_KEY, now);
     setLastExport(now);
   }, []);
 

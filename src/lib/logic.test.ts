@@ -309,3 +309,52 @@ describe('ticking off a multi-day plan day by day', () => {
     expect(d.plans[1].ticks).toBeUndefined();
   });
 });
+
+describe('chart stats', () => {
+  const plan = (id: string, start: string, end: string, extra: Partial<Plan> = {}): Plan => ({
+    id, title: id, start, end, categoryId: null, notes: '', outcome: null, repeat: 'none', createdAt: '', ...extra,
+  });
+
+  it('counts each plan once, in its start month, by outcome', async () => {
+    const { outcomesByMonth } = await import('./stats');
+    const d = {
+      ...emptyData(),
+      plans: [
+        plan('a', '2026-03-01', '2026-04-20', { outcome: 'done' }),
+        plan('b', '2026-03-10', '2026-03-10', { outcome: 'missed' }),
+        plan('c', '2026-03-12', '2026-03-12'),
+        plan('d', '2026-12-30', '2026-12-31'),
+        plan('e', '2025-12-30', '2026-01-02', { outcome: 'done' }),
+      ],
+    };
+    const m = outcomesByMonth(d, 2026, '2026-06-01');
+    expect(m[2]).toEqual({ done: 1, missed: 1, unmarked: 1, ahead: 0 });
+    expect(m[3]).toEqual({ done: 0, missed: 0, unmarked: 0, ahead: 0 });
+    expect(m[11].ahead).toBe(1);
+    expect(m[0].done).toBe(1);
+  });
+
+  it('counts planned days per category without double counting overlaps', async () => {
+    const { daysByCategory } = await import('./stats');
+    const d = {
+      ...emptyData(),
+      categories: [{ id: 'x', name: 'Travel', color: 'blue' as const, hidden: false }],
+      plans: [plan('a', '2026-03-01', '2026-03-05', { categoryId: 'x' }), plan('b', '2026-03-04', '2026-03-06', { categoryId: 'x' }), plan('c', '2026-01-01', '2026-01-01')],
+    };
+    const r = daysByCategory(d, 2026);
+    expect(r[0]).toMatchObject({ days: 6 });
+    expect(r[0].category?.name).toBe('Travel');
+    expect(r[1]).toEqual({ category: null, days: 1 });
+  });
+
+  it('habit consistency ignores the week in progress until its target is hit', async () => {
+    const { habitConsistencyByMonth, weeklyConsistency } = await import('./stats');
+    // Week of Mon 2026-03-02: target 2, done twice. Week of 2026-03-09 is in progress on 03-10 with one tick.
+    const h = habit(['2026-03-02', '2026-03-03', '2026-03-09'], 2, { startedOn: '2026-03-02' });
+    const weeks = weeklyConsistency([h], 2026, '2026-03-10');
+    expect(weeks.at(-1)).toMatchObject({ hit: 0, active: 1, inProgress: true });
+    const m = habitConsistencyByMonth([h], 2026, '2026-03-10');
+    expect(m[2]).toEqual({ hit: 1, total: 1, pct: 100 });
+    expect(m[1].pct).toBeNull();
+  });
+});

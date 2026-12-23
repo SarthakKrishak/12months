@@ -1,7 +1,9 @@
 import type { Draft } from 'immer';
+import { uid } from '../lib/data';
 import { addDays, daysBetween, mondayOf } from '../lib/dates';
 import { countInWeek, dayStreak, weekStreak } from '../lib/habits';
-import type { AppData, Habit, ISODate, Outcome, Plan } from '../lib/types';
+import type { QuickPlan } from '../lib/quickadd';
+import type { AppData, Habit, ISODate, Outcome, Plan, Task } from '../lib/types';
 
 /** Ticks or unticks a habit on a day. Returns true when the day is now done. */
 export function toggleHabitDay(d: Draft<AppData>, habitId: string, day: ISODate): boolean {
@@ -39,7 +41,38 @@ export function weekEntry(d: Draft<AppData>, mon: ISODate) {
 /** Removes week entries that are empty so the data stays small. */
 export function tidyWeek(d: Draft<AppData>, mon: ISODate) {
   const w = d.weeks[mon];
-  if (w && !w.focus && !w.notes) delete d.weeks[mon];
+  if (w && !w.focus && !w.notes && !w.tasks?.length) delete d.weeks[mon];
+}
+
+export function addTask(d: Draft<AppData>, mon: ISODate, text: string) {
+  (weekEntry(d, mon).tasks ??= []).push({ id: uid(), text: text.slice(0, 300), done: false });
+}
+
+/** Weeks before `mon` (up to eight back) that still hold unfinished to-dos, oldest first. */
+const CARRY_WEEKS = 8;
+export function openTasksBefore(weeks: AppData['weeks'], mon: ISODate) {
+  const out: { mon: ISODate; task: Task }[] = [];
+  for (let i = CARRY_WEEKS; i > 0; i--) {
+    const w = addDays(mon, -7 * i);
+    for (const task of weeks[w]?.tasks ?? []) if (!task.done) out.push({ mon: w, task });
+  }
+  return out;
+}
+
+/** Moves unfinished to-dos from earlier weeks into the week of `mon`. */
+export function carryTasks(d: Draft<AppData>, mon: ISODate) {
+  const open = openTasksBefore(d.weeks, mon).map((x) => ({ mon: x.mon, task: { ...x.task } }));
+  for (const x of open) {
+    const w = d.weeks[x.mon];
+    w.tasks = w.tasks?.filter((t) => t.id !== x.task.id);
+    if (!w.tasks?.length) delete w.tasks;
+    tidyWeek(d, x.mon);
+  }
+  if (open.length) (weekEntry(d, mon).tasks ??= []).push(...open.map((x) => x.task));
+}
+
+export function addPlan(d: Draft<AppData>, q: QuickPlan) {
+  d.plans.push({ ...q, id: uid(), notes: '', outcome: null, createdAt: new Date().toISOString() });
 }
 
 /**

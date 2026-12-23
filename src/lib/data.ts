@@ -1,5 +1,5 @@
 import { isValidIso, todayIso } from './dates';
-import { COLORS, type AppData, type Category, type ColorName, type Goal, type Habit, type MonthReview, type Plan, type Quarter, type Settings, type WeekEntry, type YearReview } from './types';
+import { COLORS, type AppData, type Category, type ColorName, type Goal, type Habit, type MonthReview, type Plan, type Quarter, type Settings, type Task, type WeekEntry, type YearReview } from './types';
 
 export const SCHEMA = 1;
 
@@ -125,9 +125,18 @@ function normGoal(v: unknown, i: number): Goal | null {
           .slice(0, 100)
           .map((m) => ({ id: id(m.id), text: str(m.text, 300), done: m.done === true }))
       : [],
-    order: num(v.order, 0, 1e6, i),
+    order: num(v.order, 0, Number.MAX_SAFE_INTEGER, i), // new goals use a timestamp
     createdAt: str(v.createdAt, 40) || new Date().toISOString(),
   };
+}
+
+function normTasks(v: unknown): { tasks?: Task[] } {
+  if (!Array.isArray(v)) return {};
+  const tasks = v
+    .filter(isObj)
+    .slice(0, 200)
+    .map((t) => ({ id: id(t.id), text: str(t.text, 300), done: t.done === true }));
+  return tasks.length ? { tasks } : {};
 }
 
 function normRecord<T>(v: unknown, keyOk: (k: string) => boolean, fn: (x: Obj) => T): Record<string, T> {
@@ -168,7 +177,7 @@ export function normalize(raw: unknown): AppData {
     categories: cats,
     plans: dedupe(Array.isArray(raw.plans) ? raw.plans.map((p) => normPlan(p, catIds)).filter((p): p is Plan => !!p) : []),
     habits: dedupe(Array.isArray(raw.habits) ? raw.habits.map(normHabit).filter((h): h is Habit => !!h) : []),
-    weeks: normRecord<WeekEntry>(raw.weeks, isValidIso, (x) => ({ focus: str(x.focus, 300), notes: str(x.notes) })),
+    weeks: normRecord<WeekEntry>(raw.weeks, isValidIso, (x) => ({ focus: str(x.focus, 300), notes: str(x.notes), ...normTasks(x.tasks) })),
     goals: dedupe(Array.isArray(raw.goals) ? raw.goals.map(normGoal).filter((g): g is Goal => !!g) : []),
     months: normRecord<MonthReview>(raw.months, (k) => /^\d{4}-\d{2}$/.test(k), (x) => ({
       theme: str(x.theme, 120),

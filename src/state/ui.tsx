@@ -6,7 +6,7 @@ export type View = 'today' | 'year' | 'habits' | 'goals' | 'review';
 
 /** What the plan dialog is editing: an existing plan, or a new one over a range. */
 /** `on` is the start of the occurrence that was clicked, so a yearly plan's status is set for that year. */
-export type PlanTarget = { id: string; on?: ISODate } | { start: ISODate; end: ISODate };
+export type PlanTarget = { id: string; on?: ISODate } | { start: ISODate; end: ISODate; title?: string };
 
 export interface UI {
   year: number;

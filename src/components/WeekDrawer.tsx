@@ -9,6 +9,7 @@ import { useStore } from '../state/store';
 import { useUI } from '../state/ui';
 import { DoneToggle } from './DoneToggle';
 import { useLayer } from './Modal';
+import { WeekTasks } from './WeekTasks';
 
 export function WeekDrawer({ mon, onClose, onMove }: { mon: string; onClose: () => void; onMove: (mon: string) => void }) {
   const { data, update, toast } = useStore();
@@ -76,6 +77,11 @@ export function WeekDrawer({ mon, onClose, onMove }: { mon: string; onClose: () 
             <span className="field-label">Week focus · shows on Today</span>
             <input value={entry.focus} maxLength={300} placeholder="What is this week about?" onChange={(e) => setField('focus', e.target.value)} />
           </label>
+
+          <section className="field">
+            <span className="field-label">To-dos for the week</span>
+            <WeekTasks key={mon} mon={mon} current={today >= mon && today <= sun} />
+          </section>
 
           {habits.length > 0 && (
             <section className="field">

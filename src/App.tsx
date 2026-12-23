@@ -70,7 +70,8 @@ export function App() {
   const store = useStore();
   const { data, update, undo, redo, canUndo, canRedo, toasts, dismissToast, warning, replace, toast } = store;
   const today = useToday();
-  const [year, setYear] = useState(() => fromHash(today).year);
+  const [year, setYearRaw] = useState(() => fromHash(today).year);
+  const setYear = useCallback((y: number | ((y: number) => number)) => setYearRaw((cur) => Math.min(2999, Math.max(1901, typeof y === 'function' ? y(cur) : y))), []);
   const [view, setView] = useState<View>(() => fromHash(today).view);
   const [plan, setPlan] = useState<PlanTarget | null>(null);
   const [week, setWeek] = useState<string | null>(null);
@@ -85,13 +86,41 @@ export function App() {
   const collapsed = data.settings.navCollapsed;
 
   useEffect(() => {
-    if (!showWelcome) history.replaceState(null, '', `#view=${view}&year=${year}`);
+    const target = `#view=${view}&year=${year}`;
+    if (showWelcome || location.hash === target) return;
+    // Each page gets a history entry, so the back button goes to the last page instead of leaving the app.
+    const from = new URLSearchParams(location.hash.slice(1)).get('view');
+    if (from && from !== view) history.pushState(null, '', target);
+    else history.replaceState(null, '', target);
   }, [view, year, showWelcome]);
 
   useEffect(() => {
+    const onPop = () => {
+      const h = fromHash(today);
+      setYear(h.year);
+      setView(h.view);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [today, setYear]);
+
+  useEffect(() => {
     const t = data.settings.theme;
-    if (t === 'system') delete document.documentElement.dataset.theme;
-    else document.documentElement.dataset.theme = t;
+    const light = matchMedia('(prefers-color-scheme: light)');
+    const apply = (printing: boolean) => {
+      document.documentElement.dataset.theme = printing ? 'light' : t === 'system' ? (light.matches ? 'light' : 'dark') : t;
+    };
+    const follow = () => apply(false);
+    const onPrint = () => apply(true); // paper is white: dark-theme text would not show on it
+    follow();
+    light.addEventListener('change', follow);
+    window.addEventListener('beforeprint', onPrint);
+    window.addEventListener('afterprint', follow);
+    return () => {
+      light.removeEventListener('change', follow);
+      window.removeEventListener('beforeprint', onPrint);
+      window.removeEventListener('afterprint', follow);
+    };
   }, [data.settings.theme]);
 
   useEffect(() => {
@@ -125,8 +154,10 @@ export function App() {
       spotlight,
       setSpotlight,
     }),
-    [year, view, today, openWeek, openPlan, spotlight]
+    [year, setYear, view, today, openWeek, openPlan, spotlight]
   );
+
+  const defaultDay = yearOf(today) === year ? today : `${year}-01-01`;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -156,7 +187,7 @@ export function App() {
       else if (e.key === 'ArrowLeft') setYear((y) => y - 1);
       else if (e.key === 'ArrowRight') setYear((y) => y + 1);
       else if (k === 't') setYear(yearOf(today));
-      else if (k === 'n') setPlan({ start: today, end: today });
+      else if (k === 'n') setPlan({ start: defaultDay, end: defaultDay });
       else if (e.key === '?') setHelp(true);
       else if (e.key === '/') setPalette(true);
       else return;
@@ -164,13 +195,12 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [undo, redo, today, showWelcome]);
+  }, [undo, redo, today, showWelcome, defaultDay, setYear]);
 
   const backupStale =
     hasData && !data.settings.sample && store.backupFile.kind !== 'on' && Date.now() - store.firstUse > 7 * 864e5 && (!store.lastExport || Date.now() - store.lastExport > 30 * 864e5);
   const themeIcon = data.settings.theme === 'dark' ? <Moon size={17} /> : data.settings.theme === 'light' ? <Sun size={17} /> : <Monitor size={17} />;
   const nextTheme = data.settings.theme === 'system' ? 'light' : data.settings.theme === 'light' ? 'dark' : 'system';
-  const defaultDay = yearOf(today) === year ? today : `${year}-01-01`;
 
   const exportImage = async () => {
     const dark = data.settings.theme === 'dark' || (data.settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -196,7 +226,7 @@ export function App() {
     </div>
   );
 
-  const moreMenu = (placement: 'up' | 'down') => (
+  const moreMenu = (placement: 'up' | 'down', phone = false) => (
     <Menu
       label="Export and more"
       placement={placement}
@@ -208,6 +238,33 @@ export function App() {
     >
       {(close) => (
         <>
+          {phone && (
+            <>
+              <button
+                onClick={() => {
+                  close();
+                  setPlan({ start: defaultDay, end: defaultDay });
+                }}
+              >
+                <Plus size={16} /> New plan
+              </button>
+              <button onClick={undo} disabled={!canUndo}>
+                <Undo2 size={16} /> Undo
+              </button>
+              <button onClick={redo} disabled={!canRedo}>
+                <Redo2 size={16} /> Redo
+              </button>
+              <button
+                onClick={() => {
+                  close();
+                  setHelp(true);
+                }}
+              >
+                <CircleHelp size={16} /> Help
+              </button>
+              <hr />
+            </>
+          )}
           <button
             onClick={() => {
               close();
@@ -320,6 +377,7 @@ export function App() {
             <button className="icon-btn" onClick={() => setSettings(true)} aria-label="Settings">
               <SettingsIcon size={18} />
             </button>
+            {moreMenu('down', true)}
           </header>
 
           <div className={`topline ${scrolled ? 'scrolled' : ''}`}>

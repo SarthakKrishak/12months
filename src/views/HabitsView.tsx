@@ -1,8 +1,10 @@
+import { ColumnChart } from '../components/Charts';
+import { weeklyConsistency } from '../lib/stats';
 import { Archive, ArchiveRestore, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Flame, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Confirm, Modal } from '../components/Modal';
 import { uid } from '../lib/data';
-import { fmtDay, isValidIso, MONTHS_SHORT, WEEKDAYS, weeksOfYear } from '../lib/dates';
+import { fmtDay, fmtRange, isValidIso, MONTHS_SHORT, WEEKDAYS, weeksOfYear } from '../lib/dates';
 import { activeOnDay, bestDayStreak, countInYear, isDone, perfectStats, streakOf, weekHit, weeksOnTarget } from '../lib/habits';
 import { COLORS, type ColorName, type Habit } from '../lib/types';
 import { habitMessage, toggleHabitDay } from '../state/actions';
@@ -23,6 +25,23 @@ export function HabitsView() {
   const active = habits.filter((h) => !h.archivedOn);
   const archived = habits.filter((h) => h.archivedOn);
   const perfect = useMemo(() => perfectStats(data.habits, weeks, today), [data.habits, weeks, today]);
+  const consistency = useMemo(() => {
+    const byMon = new Map(weeklyConsistency(data.habits, year, today).map((w) => [w.week.mon, w]));
+    return weeks.map((week, i) => {
+      const w = byMon.get(week.mon);
+      const pct = w && w.active ? Math.round((w.hit / w.active) * 100) : 0;
+      return {
+        key: week.mon,
+        tick: i === 0 || weeks[i - 1].month !== week.month ? MONTHS_SHORT[week.month] : '',
+        title: `Week ${week.n} · ${fmtRange(week.mon, week.sun)}`,
+        values: { rate: pct },
+        muted: w?.inProgress,
+        note: !w ? 'Still ahead' : !w.active ? 'No habits yet' : `${w.hit} of ${w.active} habits on target${w.inProgress ? ' · week in progress' : w.hit === w.active ? ' · perfect week' : ''}`,
+        counted: !!w?.active,
+      };
+    });
+  }, [data.habits, weeks, year, today]);
+  const showTrend = active.length > 1 && consistency.filter((c) => c.counted).length > 1;
 
   const add = (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,6 +82,24 @@ export function HabitsView() {
           <Plus size={15} /> Add habit
         </button>
       </form>
+
+      {showTrend && (
+        <section className="card card-pad chart-card">
+          <div className="chart-head">
+            <h3>Weekly consistency</h3>
+            <p>Share of your habits that hit their target each week. 100% is a perfect week; the current week is paler until it ends.</p>
+          </div>
+          <ColumnChart
+            label={`Share of habits on target each week of ${year}`}
+            series={[{ key: 'rate', name: 'of habits on target', cls: 's-rate' }]}
+            max={100}
+            ticks={[0, 50, 100]}
+            fmt={(v) => `${v}%`}
+            height={120}
+            columns={consistency}
+          />
+        </section>
+      )}
 
       {active.length === 0 && (
         <div className="card empty-state">
@@ -113,6 +150,13 @@ function HabitCard({ habit: h, weeks, first, last, siblings }: { habit: Habit; w
   const { today, year } = useUI();
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  // On a phone the year is wider than the screen: open it at today, not at January.
+  useLayoutEffect(() => {
+    const box = scroller.current;
+    const now = box?.querySelector('.hm.today');
+    if (box) box.scrollLeft = now ? now.getBoundingClientRect().right - box.getBoundingClientRect().left + box.scrollLeft - box.clientWidth + 28 : 0;
+  }, [year]);
   const s = streakOf(h, today);
   const onTarget = weeksOnTarget(h, weeks, today);
   const pct = onTarget.total ? Math.round((onTarget.hit / onTarget.total) * 100) : 0;
@@ -139,7 +183,7 @@ function HabitCard({ habit: h, weeks, first, last, siblings }: { habit: Habit; w
   };
 
   return (
-    <section className={`card habit-page-card c-${h.color} ${h.archivedOn ? 'archived' : ''}`}>
+    <section id={`habit-${h.id}`} className={`card habit-page-card c-${h.color} ${h.archivedOn ? 'archived' : ''}`}>
       <header className="habit-page-head">
         <i className="dot lg" />
         <div className="grow">
@@ -189,7 +233,7 @@ function HabitCard({ habit: h, weeks, first, last, siblings }: { habit: Habit; w
         </div>
       </header>
 
-      <div className="heatmap-scroll">
+      <div className="heatmap-scroll" ref={scroller}>
         <div className="heatmap" style={{ gridTemplateColumns: `2.4em repeat(${weeks.length}, minmax(0, 1fr))` }}>
           <span />
           {weeks.map((w, i) => (

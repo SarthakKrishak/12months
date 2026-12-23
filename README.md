@@ -9,7 +9,7 @@ A private, offline-first year planner. It puts your plans on a wall calendar, tr
 ```bash
 npm install
 npm run dev          # http://localhost:5173
-npm test             # 25 unit tests: dates, streaks, layout, yearly repeats, milestones, data repair, backups, .ics
+npm test             # unit tests: dates, streaks, layout, yearly repeats, data repair, backups, .ics in and out, quick add, to-dos, charts
 npm run typecheck
 npm run build        # static site in dist/
 npm run preview      # serve dist/ locally
@@ -43,12 +43,15 @@ A strict **Content-Security-Policy** applies: scripts only from the site itself,
 - **Year · Quarters** (default): four quarter sections with week cards and each quarter's goals beside its months. A week card has seven day columns; events sit on their own days, so even a different event every day never overlaps. The label shows the week's focus or first event plus "+N". Planned events are tinted, done events solid, missed events outlined, and perfect weeks are green.
 - **Tracking**: every event can be marked **done** or **didn't happen** with one click (the round tick in the week panel and on Today), or through its status in the plan dialog. Yearly events are tracked separately for each year.
 - **Year · Timeline**: a linear wall calendar with 12 month rows. Columns line up **by weekday** (weekends form stripes) or **by date**. Plans are drawn like ink on a paper planner: the name sits above a thin line across its days, with a dot at each end. One-day plans read as bullets, missed plans are dashed, and plans that cross into another month fade at the edge. Busy months show up to 2 or 4 plans per row, or all of them. Hidden plans become "+N" markers on the day they start, and each month can be expanded on its own. Each month row can carry a theme. Drag across days to add a plan; click a day to open its week. You can overlay any habit.
-- **Week panel**: the week's focus, a habit grid for ticking any past day, a day-by-day agenda with quick add, and notes.
+- **Quick add**: type a plan in one line, on Today or in the command palette: `Goa trip 12–16 Jan #travel`, `Dentist next Friday`, `Course from 3 Feb for 2 weeks`, `Mom's birthday 15 Apr` (birthdays repeat every year).
+- **Weekly to-dos**: a short list for each week, on Today and in the week panel. Unfinished ones from earlier weeks come along in one click.
+- **Week panel**: the week's focus, to-dos, a habit grid for ticking any past day, a day-by-day agenda with quick add, and notes.
 - **Habits**: a weekly target (1–7 days), day or week streaks, a year of clickable dots, perfect weeks, archive and reorder.
 - **Goals**: big goals with **milestones** (progress follows them), quarter goals, and one-click carry-over of unfinished goals.
-- **Review**: the year in numbers, a rating and highlight for each month, the year-end questions, copy as Markdown, print, then plan next year.
+- **Review**: the year in numbers and charts (plans by outcome, habits on target, days by category), finished plans still to mark, a rating and highlight for each month, the year-end questions, copy as Markdown, print, then plan next year.
 - **Yearly plans**: birthdays and anniversaries repeat every year.
 - **Command palette** (`Ctrl/Cmd K`): search plans, goals and habits, and run any action.
+- **Calendar import**: add events from a Google, Apple or Outlook `.ics` file (Settings). Importing the same file twice adds nothing; events that repeat daily, weekly or monthly are skipped.
 - **Exports**: Google or Apple Calendar (`.ics`, with yearly repeats), the year as a PNG wall calendar, print or PDF, and a JSON backup.
 - **Onboarding**: a welcome page with a live preview, **Explore a sample year** (built around today's date), and restore from a backup.
 - Light "paper" and dark "ink" themes; undo and redo; shortcuts (`?`); installable PWA; works offline; phone layout with a bottom tab bar; respects reduced motion; prints cleanly.
@@ -72,7 +75,7 @@ A strict **Content-Security-Policy** applies: scripts only from the site itself,
 
 ```
 src/lib/        dates (ISO weeks, UTC day math) · habits (streaks, perfect weeks) · plans (lanes, yearly repeats)
-                goals (milestone progress) · ics (calendar export) · yearImage (PNG export) · exporters
+                goals (milestone progress) · stats (chart numbers) · quickadd (one-line plans) · ics, icsImport (calendar export, import) · yearImage (PNG export) · exporters
                 data (model, normalize, backup format) · storage (IndexedDB, mirror, restore points, file backup)
                 demo (sample year) · brand
 src/state/      store (saving, undo/redo, tab sync, toasts) · ui (view state) · actions
