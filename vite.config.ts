@@ -22,7 +22,8 @@ function production(): Plugin {
     transformIndexHtml(html) {
       if (!site) return html;
       return html
-        .replaceAll('content="/og-image.png"', `content="${site}/og-image.png"`)
+        // Vite has already made the path relative (./og-image.png) by the time this runs.
+        .replace(/content="\.?\/og-image\.png"/g, `content="${site}/og-image.png"`)
         .replace('</title>', `</title>\n    <link rel="canonical" href="${site}/" />\n    <meta property="og:url" content="${site}/" />`);
     },
     closeBundle() {
